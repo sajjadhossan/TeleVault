@@ -1,0 +1,237 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserVaultProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.telegramLinked is bool &&
+             isOptionalString(data, 'telegramPhoneMasked', 30) &&
+             isOptionalString(data, 'telegramUsername', 64) &&
+             isOptionalString(data, 'telegramChatId', 64) &&
+             data.offlineVaultLocked is bool &&
+             data.totalSyncedFiles is int && data.totalSyncedFiles >= 0 &&
+             data.totalSyncedBytes is int && data.totalSyncedBytes >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultFolder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.parentPath is string && data.parentPath.size() >= 1 && data.parentPath.size() <= 500 &&
+             data.fullPath is string && data.fullPath.size() >= 1 && data.fullPath.size() <= 600 &&
+             data.folderColor is string && data.folderColor in ['CYAN', 'COBALT', 'EMERALD', 'AMBER', 'VIOLET', 'CORAL'] &&
+             data.itemCount is int && data.itemCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultFile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 255 &&
+             data.folderPath is string && data.folderPath.size() >= 1 && data.folderPath.size() <= 600 &&
+             data.category is string && data.category in ['PHOTO', 'VIDEO', 'AUDIO', 'PDF', 'EXCEL', 'DOCUMENT', 'OTHER'] &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             isOptionalString(data, 'localUri', 1000) &&
+             isOptionalString(data, 'telegramFileId', 256) &&
+             isOptionalString(data, 'telegramMessageId', 64) &&
+             data.syncStatus is string && data.syncStatus in ['SYNCED', 'LOCAL_ONLY', 'PENDING', 'ERROR'] &&
+             data.offlinePinned is bool &&
+             data.encryptedLocal is bool &&
+             isOptionalString(data, 'sha256Hash', 128) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyncActivity(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.actionType is string && data.actionType in [
+               'UPLOAD_TELEGRAM',
+               'SCAN_DEVICE',
+               'CONVERT_FORMAT',
+               'DOCUMENT_SCAN',
+               'COMPRESS_PHOTO',
+               'CLOUD_SYNC',
+               'OFFLINE_PIN'
+             ] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.status is string && data.status in ['COMPLETED', 'FAILED', 'IN_PROGRESS'] &&
+             data.bytesProcessed is int && data.bytesProcessed >= 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'telegramLinked', 'offlineVaultLocked',
+                         'totalSyncedFiles', 'totalSyncedBytes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'telegramLinked', 'telegramPhoneMasked',
+                         'telegramUsername', 'telegramChatId', 'offlineVaultLocked',
+                         'totalSyncedFiles', 'totalSyncedBytes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserVaultProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserVaultProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'telegramLinked', 'telegramPhoneMasked',
+                           'telegramUsername', 'telegramChatId', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'offlineVaultLocked', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalSyncedFiles', 'totalSyncedBytes', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- /users/{userId}/vaultFolders/{folderId} ---
+      match /vaultFolders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(folderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'parentPath', 'fullPath',
+                           'folderColor', 'itemCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'parentPath', 'fullPath',
+                           'folderColor', 'itemCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVaultFolder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(folderId) &&
+                         isValidVaultFolder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'fullPath', 'folderColor', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'itemCount', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(folderId);
+      }
+
+      // --- /users/{userId}/vaultFiles/{fileId} ---
+      match /vaultFiles/{fileId} {
+        allow get: if isOwner(userId) && isValidId(fileId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'folderPath', 'category', 'mimeType',
+                           'sizeBytes', 'syncStatus', 'offlinePinned', 'encryptedLocal',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'folderPath', 'category', 'mimeType',
+                           'sizeBytes', 'localUri', 'telegramFileId', 'telegramMessageId',
+                           'syncStatus', 'offlinePinned', 'encryptedLocal', 'sha256Hash',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVaultFile(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(fileId) &&
+                         isValidVaultFile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Rename or move file
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'folderPath', 'updatedAt'
+                           ]) ||
+                           // Action: Sync with Telegram cloud
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'telegramFileId', 'telegramMessageId', 'syncStatus', 'updatedAt'
+                           ]) ||
+                           // Action: Toggle offline pin / local encryption
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'offlinePinned', 'encryptedLocal', 'localUri', 'sizeBytes', 'sha256Hash', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(fileId);
+      }
+
+      // --- /users/{userId}/syncActivities/{activityId} ---
+      match /syncActivities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(activityId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'actionType', 'summary', 'status', 'bytesProcessed', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'actionType', 'summary', 'status', 'bytesProcessed', 'createdAt'
+                         ]) &&
+                         isValidSyncActivity(incoming(), userId);
+
+        // Audit log entries are immutable once written
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+    }
+  }
+}

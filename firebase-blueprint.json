@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserVaultProfile": {
+      "title": "UserVaultProfile",
+      "description": "Authenticated user cloud vault profile and linked Telegram session metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "telegramLinked": {
+          "type": "boolean",
+          "description": "Whether a Telegram OTP session is currently linked."
+        },
+        "telegramPhoneMasked": {
+          "type": "string",
+          "description": "Masked phone number linked via Telegram OTP."
+        },
+        "telegramUsername": {
+          "type": "string",
+          "description": "Linked Telegram username or bot handle."
+        },
+        "telegramChatId": {
+          "type": "string",
+          "description": "Target Telegram Saved Messages or Vault Channel chat ID."
+        },
+        "offlineVaultLocked": {
+          "type": "boolean",
+          "description": "Whether offline encrypted vault PIN lock is enabled."
+        },
+        "totalSyncedFiles": {
+          "type": "integer",
+          "description": "Total number of indexed cloud files."
+        },
+        "totalSyncedBytes": {
+          "type": "integer",
+          "description": "Total storage bytes tracked across synced files."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "telegramLinked",
+        "offlineVaultLocked",
+        "totalSyncedFiles",
+        "totalSyncedBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultFolder": {
+      "title": "VaultFolder",
+      "description": "Logical folder in the user's cloud-synced file hierarchy.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Folder display name."
+        },
+        "parentPath": {
+          "type": "string",
+          "description": "Parent directory path (e.g., '/')."
+        },
+        "fullPath": {
+          "type": "string",
+          "description": "Full normalized folder path (e.g., '/Scans')."
+        },
+        "folderColor": {
+          "type": "string",
+          "enum": ["CYAN", "COBALT", "EMERALD", "AMBER", "VIOLET", "CORAL"],
+          "description": "Accent color tag for the folder."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Cached item count inside this folder."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when folder was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) of last modification."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "parentPath",
+        "fullPath",
+        "folderColor",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VaultFile": {
+      "title": "VaultFile",
+      "description": "Metadata record for a file synced across local storage, Firestore, and Telegram.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "File name with extension."
+        },
+        "folderPath": {
+          "type": "string",
+          "description": "Containing folder path."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PHOTO", "VIDEO", "AUDIO", "PDF", "EXCEL", "DOCUMENT", "OTHER"],
+          "description": "Categorized media/document type."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the file."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes."
+        },
+        "localUri": {
+          "type": "string",
+          "description": "Local file path or content URI on device."
+        },
+        "telegramFileId": {
+          "type": "string",
+          "description": "Remote Telegram file_id returned after upload."
+        },
+        "telegramMessageId": {
+          "type": "string",
+          "description": "Telegram message_id referencing the stored document."
+        },
+        "syncStatus": {
+          "type": "string",
+          "enum": ["SYNCED", "LOCAL_ONLY", "PENDING", "ERROR"],
+          "description": "Synchronization status with Telegram and Cloud."
+        },
+        "offlinePinned": {
+          "type": "boolean",
+          "description": "Whether the file is pinned for offline availability."
+        },
+        "encryptedLocal": {
+          "type": "boolean",
+          "description": "Whether the offline copy is AES-256-GCM encrypted."
+        },
+        "sha256Hash": {
+          "type": "string",
+          "description": "SHA-256 checksum for deduplication and integrity verification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when record was updated."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "folderPath",
+        "category",
+        "mimeType",
+        "sizeBytes",
+        "syncStatus",
+        "offlinePinned",
+        "encryptedLocal",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SyncActivity": {
+      "title": "SyncActivity",
+      "description": "Immutable audit log entry for sync, scan, and conversion actions.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "actionType": {
+          "type": "string",
+          "enum": [
+            "UPLOAD_TELEGRAM",
+            "SCAN_DEVICE",
+            "CONVERT_FORMAT",
+            "DOCUMENT_SCAN",
+            "COMPRESS_PHOTO",
+            "CLOUD_SYNC",
+            "OFFLINE_PIN"
+          ],
+          "description": "Type of file or sync operation."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable description of the activity."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["COMPLETED", "FAILED", "IN_PROGRESS"],
+          "description": "Outcome of the activity."
+        },
+        "bytesProcessed": {
+          "type": "integer",
+          "description": "Total bytes processed by this operation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when logged."
+        }
+      },
+      "required": [
+        "userId",
+        "actionType",
+        "summary",
+        "status",
+        "bytesProcessed",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserVaultProfile" },
+      "description": "Per-user vault settings, Telegram link state, and storage stats."
+    },
+    "/users/{userId}/vaultFolders/{folderId}": {
+      "schema": { "$ref": "#/entities/VaultFolder" },
+      "description": "User-owned folder hierarchy synchronized across devices."
+    },
+    "/users/{userId}/vaultFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/VaultFile" },
+      "description": "User-owned file metadata, Telegram file IDs, and offline pin flags."
+    },
+    "/users/{userId}/syncActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/SyncActivity" },
+      "description": "User-owned cloud sync, conversion, and scanner activity history."
+    }
+  }
+}
