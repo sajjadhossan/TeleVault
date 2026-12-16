@@ -78,6 +78,7 @@ import com.example.data.telegram.TelegramAuthService
 import com.example.domain.FileScannerEngine
 import com.example.ui.auth.TelegramLoginScreen
 import com.example.ui.components.OfflinePinLockOverlay
+import com.example.ui.screens.CloudFileManagerScreen
 import com.example.ui.screens.ExplorerScreen
 import com.example.ui.screens.FileViewerScreen
 import com.example.ui.screens.FormatConversionUtilityScreen
@@ -106,6 +107,7 @@ object VaultRoutes {
     const val ROUTE_VIEWER = "viewer"
     const val ROUTE_CACHE_MANAGER = "cache_manager"
     const val ROUTE_FORMAT_CONVERTER = "format_converter"
+    const val ROUTE_CLOUD_FILE_MANAGER = "cloud_file_manager"
 }
 
 private data class NavTabItem(
@@ -396,7 +398,8 @@ private fun AuthenticatedTeleVaultShell(
                                     onNavigateToCloud = { navigateTab(VaultRoutes.ROUTE_CLOUD) },
                                     onNavigateToScanner = { navigateTab(VaultRoutes.ROUTE_SCANNER) },
                                     onNavigateToCacheManager = { navController.navigate(VaultRoutes.ROUTE_CACHE_MANAGER) },
-                                    onNavigateToConverter = { navController.navigate(VaultRoutes.ROUTE_FORMAT_CONVERTER) }
+                                    onNavigateToConverter = { navController.navigate(VaultRoutes.ROUTE_FORMAT_CONVERTER) },
+                                    onNavigateToCloudFileManager = { navController.navigate(VaultRoutes.ROUTE_CLOUD_FILE_MANAGER) }
                                 )
                             }
                             composable(VaultRoutes.ROUTE_GALLERY) {
@@ -419,7 +422,10 @@ private fun AuthenticatedTeleVaultShell(
                                 )
                             }
                             composable(VaultRoutes.ROUTE_CLOUD) {
-                                TelegramCloudScreen(viewModel = viewModel)
+                                TelegramCloudScreen(
+                                    viewModel = viewModel,
+                                    onNavigateToCloudFileManager = { navController.navigate(VaultRoutes.ROUTE_CLOUD_FILE_MANAGER) }
+                                )
                             }
                             composable(VaultRoutes.ROUTE_VIEWER) {
                                 val latestFile = (filesState as? UiState.Success)?.data
@@ -447,6 +453,13 @@ private fun AuthenticatedTeleVaultShell(
                             }
                             composable(VaultRoutes.ROUTE_FORMAT_CONVERTER) {
                                 FormatConversionUtilityScreen(
+                                    viewModel = viewModel,
+                                    onOpenFile = ::openFileInViewer,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable(VaultRoutes.ROUTE_CLOUD_FILE_MANAGER) {
+                                CloudFileManagerScreen(
                                     viewModel = viewModel,
                                     onOpenFile = ::openFileInViewer,
                                     onBack = { navController.popBackStack() }

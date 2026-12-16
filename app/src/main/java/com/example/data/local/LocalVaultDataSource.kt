@@ -45,6 +45,8 @@ interface LocalVaultDataSource {
         syncedAtMs: Long? = null
     )
     suspend fun updateFileLocalPath(fileId: String, localPath: String?)
+    suspend fun updateFileFolder(fileId: String, folderPath: String)
+    suspend fun updateFilesFolder(fileIds: List<String>, folderPath: String)
     suspend fun updateFileSecretStatus(fileId: String, isSecret: Boolean)
     suspend fun updateFolderSecretStatus(folderId: String, isSecret: Boolean)
     suspend fun updateFileContentSnippet(fileId: String, snippet: String?)
@@ -182,6 +184,14 @@ class RoomLocalVaultDataSource(
 
     override suspend fun updateFileLocalPath(fileId: String, localPath: String?) {
         dao.updateFileLocalPath(fileId, localPath)
+    }
+
+    override suspend fun updateFileFolder(fileId: String, folderPath: String) {
+        dao.updateFileFolder(fileId, folderPath)
+    }
+
+    override suspend fun updateFilesFolder(fileIds: List<String>, folderPath: String) {
+        dao.updateFilesFolder(fileIds, folderPath)
     }
 
     override suspend fun deleteFileById(fileId: String) {

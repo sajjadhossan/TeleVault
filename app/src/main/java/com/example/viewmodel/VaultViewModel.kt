@@ -43,6 +43,8 @@ import com.example.domain.DocumentClassifierModule
 import com.example.domain.DocumentClassificationResult
 import com.example.domain.PdfQuality
 import com.example.domain.FormatConverterEngine
+import com.example.data.sync.TelegramFileSyncService
+import com.example.data.sync.TelegramSyncState
 import com.example.domain.ImageOutputFormat
 import com.example.domain.PhotoOptimizerEngine
 import com.example.domain.ScannedFileCandidate
@@ -232,6 +234,9 @@ class VaultViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PhoneBackupSummary())
 
     val permittedAutoDeleteFolders: StateFlow<Set<String>> = repository.permittedAutoDeleteFolders
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    val autoBackupEnabledFolders: StateFlow<Set<String>> = repository.autoBackupEnabledFolders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
 
     init {
@@ -483,6 +488,26 @@ class VaultViewModel(
                     onFailure = { it.message ?: "Unable to create folder" }
                 )
             }
+        }
+    }
+
+    fun moveFileToFolder(file: VaultFile, targetFolderPath: String) {
+        viewModelScope.launch {
+            val res = repository.moveFileToFolder(file.id, targetFolderPath)
+            _snackbarMessage.value = res.fold(
+                onSuccess = { "Moved ${file.name} to $targetFolderPath" },
+                onFailure = { it.localizedMessage ?: "Failed to move file" }
+            )
+        }
+    }
+
+    fun moveFilesToFolder(files: List<VaultFile>, targetFolderPath: String) {
+        viewModelScope.launch {
+            val res = repository.moveFilesToFolder(files.map { it.id }, targetFolderPath)
+            _snackbarMessage.value = res.fold(
+                onSuccess = { "Moved $it file(s) to $targetFolderPath" },
+                onFailure = { it.localizedMessage ?: "Failed to move files" }
+            )
         }
     }
 
@@ -1679,6 +1704,18 @@ class VaultViewModel(
         }
     }
 
+    fun setFolderAutoBackupEnabled(folderPath: String, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setFolderAutoBackupEnabled(folderPath, enabled)
+            val folderName = folderPath.substringAfterLast('/').ifBlank { folderPath }
+            _snackbarMessage.value = if (enabled) {
+                "Auto-backup enabled for $folderName (automatically syncs to Telegram)"
+            } else {
+                "Auto-backup disabled for $folderName"
+            }
+        }
+    }
+
     fun freeUpStorageForFolder(folderFullPath: String) {
         viewModelScope.launch {
             val state = filesState.value
@@ -1771,5 +1808,29 @@ class VaultViewModel(
     fun cancelDocumentSync(targetChatId: Long? = null) {
         repository.cancelDocumentSync(targetChatId)
         _snackbarMessage.value = "Document sync cancelled."
+    }
+
+    val telegramSyncServiceState: StateFlow<TelegramSyncState> = TelegramFileSyncService.syncState
+
+    fun startTelegramFileSyncService(
+        targetChatId: Long? = null,
+        topicId: Int? = null,
+        fileId: String? = null,
+        folderPath: String? = null,
+        forceAll: Boolean = false
+    ) {
+        repository.startTelegramFileSyncService(
+            targetChatId = targetChatId,
+            topicId = topicId,
+            fileId = fileId,
+            folderPath = folderPath,
+            forceAll = forceAll
+        )
+        _snackbarMessage.value = "Telegram File Sync Foreground Service started."
+    }
+
+    fun stopTelegramFileSyncService() {
+        repository.stopTelegramFileSyncService()
+        _snackbarMessage.value = "Telegram File Sync Service stopped."
     }
 }

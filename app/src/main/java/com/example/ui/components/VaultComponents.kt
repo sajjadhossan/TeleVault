@@ -20,11 +20,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.AutoDelete
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Forum
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -44,10 +49,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -118,9 +125,18 @@ fun VaultFolderCard(
     onClick: () -> Unit,
     onBindTopic: (() -> Unit)? = null,
     backedUpCount: Int? = null,
+    isAutoBackupEnabled: Boolean = false,
+    isAutoDeleteEnabled: Boolean = false,
+    onToggleAutoBackup: ((Boolean) -> Unit)? = null,
+    onToggleAutoDelete: ((Boolean) -> Unit)? = null,
+    onBackupNow: (() -> Unit)? = null,
+    onFreeSpaceNow: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val accent = folderAccentColor(folder.folderColor)
+    var showMenu by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
     Card(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
@@ -154,48 +170,185 @@ fun VaultFolderCard(
                         modifier = Modifier.size(24.dp)
                     )
                 }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (onBindTopic != null) {
-                        IconButton(
-                            onClick = onBindTopic,
-                            modifier = Modifier
-                                .size(28.dp)
-                                .testTag("folder_bind_topic_${folder.name}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Forum,
-                                contentDescription = "Link Telegram Topic",
-                                tint = if (folder.telegramTopicId != null) ElectricCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
                     Surface(
                         color = accent.copy(alpha = 0.14f),
                         shape = CircleShape
                     ) {
                         Text(
-                            text = "$fileCount",
+                            text = "$fileCount files",
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
                             color = accent,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
+
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier
+                                .size(28.dp)
+                                .testTag("folder_menu_btn_${folder.name}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Folder Options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            // 1. Auto-Backup Toggle
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Auto-Backup to Cloud", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = if (isAutoBackupEnabled) "Syncs to Telegram automatically" else "Tap to enable auto-backup",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.CloudSync,
+                                        contentDescription = null,
+                                        tint = if (isAutoBackupEnabled) ElectricCyan else MaterialTheme.colorScheme.outline
+                                    )
+                                },
+                                trailingIcon = {
+                                    Switch(
+                                        checked = isAutoBackupEnabled,
+                                        onCheckedChange = {
+                                            onToggleAutoBackup?.invoke(it)
+                                            showMenu = false
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    onToggleAutoBackup?.invoke(!isAutoBackupEnabled)
+                                    showMenu = false
+                                }
+                            )
+
+                            // 2. Auto-Delete After Backup (Free Space)
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Auto-Delete (Free Space)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = if (isAutoDeleteEnabled) "Frees phone space after cloud backup" else "Keeps local copy on phone",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.AutoDelete,
+                                        contentDescription = null,
+                                        tint = if (isAutoDeleteEnabled) EmeraldSync else MaterialTheme.colorScheme.outline
+                                    )
+                                },
+                                trailingIcon = {
+                                    Switch(
+                                        checked = isAutoDeleteEnabled,
+                                        onCheckedChange = {
+                                            onToggleAutoDelete?.invoke(it)
+                                            showMenu = false
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    onToggleAutoDelete?.invoke(!isAutoDeleteEnabled)
+                                    showMenu = false
+                                }
+                            )
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            // 3. Backup Folder Now
+                            DropdownMenuItem(
+                                text = { Text("Backup This Folder Now") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.CloudUpload, contentDescription = null, tint = ElectricCyan)
+                                },
+                                onClick = {
+                                    onBackupNow?.invoke()
+                                    showMenu = false
+                                }
+                            )
+
+                            // 4. Free Local Space
+                            if (backedUpCount != null && backedUpCount > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Free Up Local Space ($backedUpCount)") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    },
+                                    onClick = {
+                                        onFreeSpaceNow?.invoke()
+                                        showMenu = false
+                                    }
+                                )
+                            }
+
+                            // 5. Link Telegram Topic
+                            if (onBindTopic != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(if (folder.telegramTopicId != null) "Topic: ${folder.telegramTopicName ?: folder.telegramTopicId}" else "Link Telegram Topic")
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Forum, contentDescription = null, tint = ElectricCyan)
+                                    },
+                                    onClick = {
+                                        onBindTopic()
+                                        showMenu = false
+                                    }
+                                )
+                            }
+
+                            // 6. Detailed Cloud & Space Settings Dialog
+                            DropdownMenuItem(
+                                text = { Text("Folder Cloud Settings…") },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
+                                onClick = {
+                                    showSettingsDialog = true
+                                    showMenu = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = folder.name,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     text = folder.fullPath,
@@ -205,6 +358,39 @@ fun VaultFolderCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
+
+                if (isAutoBackupEnabled) {
+                    Surface(
+                        color = ElectricCyan.copy(alpha = 0.16f),
+                        shape = CircleShape
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Default.CloudSync, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(11.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("Auto-Sync", style = MaterialTheme.typography.labelSmall, color = ElectricCyan, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                if (isAutoDeleteEnabled) {
+                    Surface(
+                        color = EmeraldSync.copy(alpha = 0.16f),
+                        shape = CircleShape
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Default.AutoDelete, contentDescription = null, tint = EmeraldSync, modifier = Modifier.size(11.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text("Free Space", style = MaterialTheme.typography.labelSmall, color = EmeraldSync, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
                 if (folder.isHidden) {
                     Surface(
                         color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
@@ -218,6 +404,7 @@ fun VaultFolderCard(
                         )
                     }
                 }
+
                 if (folder.isSecret) {
                     Surface(
                         color = VioletVideo.copy(alpha = 0.20f),
@@ -240,20 +427,6 @@ fun VaultFolderCard(
                                 color = VioletVideo
                             )
                         }
-                    }
-                }
-                if (folder.telegramTopicId != null) {
-                    Surface(
-                        color = ElectricCyan.copy(alpha = 0.14f),
-                        shape = CircleShape,
-                        modifier = Modifier.clickable(enabled = onBindTopic != null) { onBindTopic?.invoke() }
-                    ) {
-                        Text(
-                            text = folder.telegramTopicName?.let { "#$it" } ?: "#Topic",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ElectricCyan,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
                     }
                 }
             }
@@ -311,6 +484,188 @@ fun VaultFolderCard(
             }
         }
     }
+
+    if (showSettingsDialog) {
+        FolderCloudSettingsDialog(
+            folder = folder,
+            fileCount = fileCount,
+            backedUpCount = backedUpCount,
+            isAutoBackupEnabled = isAutoBackupEnabled,
+            isAutoDeleteEnabled = isAutoDeleteEnabled,
+            onToggleAutoBackup = { onToggleAutoBackup?.invoke(it) },
+            onToggleAutoDelete = { onToggleAutoDelete?.invoke(it) },
+            onBackupNow = onBackupNow,
+            onFreeSpaceNow = onFreeSpaceNow,
+            onDismiss = { showSettingsDialog = false }
+        )
+    }
+}
+
+@Composable
+fun FolderCloudSettingsDialog(
+    folder: VaultFolder,
+    fileCount: Int,
+    backedUpCount: Int?,
+    isAutoBackupEnabled: Boolean,
+    isAutoDeleteEnabled: Boolean,
+    onToggleAutoBackup: (Boolean) -> Unit,
+    onToggleAutoDelete: (Boolean) -> Unit,
+    onBackupNow: (() -> Unit)?,
+    onFreeSpaceNow: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val accent = folderAccentColor(folder.folderColor)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = 0.2f),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(text = folder.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(text = folder.fullPath, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Status summary card
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Total Files:", style = MaterialTheme.typography.bodySmall)
+                            Text("$fileCount files", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (backedUpCount != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Cloud Backed:", style = MaterialTheme.typography.bodySmall)
+                                Text("$backedUpCount files (${if (fileCount > 0) (backedUpCount * 100 / fileCount) else 100}%)", color = EmeraldSync, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                // 1. Auto-Backup Switch Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text("Auto-Backup to Cloud", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "Automatically uploads scanned and new files to Telegram Cloud.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = isAutoBackupEnabled,
+                        onCheckedChange = onToggleAutoBackup,
+                        modifier = Modifier.testTag("dialog_auto_backup_switch_${folder.name}")
+                    )
+                }
+
+                // 2. Auto-Delete After Backup (Free Space) Switch Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.AutoDelete, contentDescription = null, tint = EmeraldSync, modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text("Auto-Delete (Free Space)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "Once verified in Telegram, local file is deleted to free phone space.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = isAutoDeleteEnabled,
+                        onCheckedChange = onToggleAutoDelete,
+                        modifier = Modifier.testTag("dialog_auto_delete_switch_${folder.name}")
+                    )
+                }
+
+                // Immediate action buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (onBackupNow != null) {
+                        Button(
+                            onClick = {
+                                onBackupNow()
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Backup Now", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (onFreeSpaceNow != null && backedUpCount != null && backedUpCount > 0) {
+                        OutlinedButton(
+                            onClick = {
+                                onFreeSpaceNow()
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Free Space", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
 }
 
 @Composable

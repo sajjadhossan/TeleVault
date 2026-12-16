@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import com.example.BuildConfig
 import com.example.data.local.OfflineCryptoManager
+import com.example.data.local.VaultPreferences
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,12 @@ class TdLibClientManager private constructor(private val appContext: Context) : 
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cryptoManager = OfflineCryptoManager()
+    private val preferences = VaultPreferences(appContext)
+
+    @Volatile
+    private var cachedCustomApiId: String? = null
+    @Volatile
+    private var cachedCustomApiHash: String? = null
 
     private val _authState = MutableStateFlow<TdAuthState>(TdAuthState.Initializing)
     val authState: StateFlow<TdAuthState> = _authState.asStateFlow()
@@ -131,9 +138,29 @@ class TdLibClientManager private constructor(private val appContext: Context) : 
     private val pendingMessageTopicIds = ConcurrentHashMap<Long, Int>()
     private val activeDownloadListeners = ConcurrentHashMap<Int, (TdApi.File) -> Unit>()
 
+    init {
+        scope.launch {
+            preferences.customTelegramApiCredentialsFlow.collect { (customId, customHash) ->
+                val changed = cachedCustomApiId != customId || cachedCustomApiHash != customHash
+                cachedCustomApiId = customId
+                cachedCustomApiHash = customHash
+                if (changed && client == null && hasValidApiCredentials()) {
+                    startIfNeeded()
+                }
+            }
+        }
+    }
+
+    fun resolveApiCredentials(): Pair<String, String> {
+        val customId = cachedCustomApiId?.trim().orEmpty()
+        val customHash = cachedCustomApiHash?.trim().orEmpty()
+        val id = if (customId.isNotBlank()) customId else BuildConfig.TELEGRAM_API_ID.trim()
+        val hash = if (customHash.isNotBlank()) customHash else BuildConfig.TELEGRAM_API_HASH.trim()
+        return id to hash
+    }
+
     fun hasValidApiCredentials(): Boolean {
-        val idRaw = BuildConfig.TELEGRAM_API_ID.trim()
-        val hashRaw = BuildConfig.TELEGRAM_API_HASH.trim()
+        val (idRaw, hashRaw) = resolveApiCredentials()
         val parsedId = idRaw.toIntOrNull()
         return parsedId != null &&
             parsedId > 0 &&
@@ -141,6 +168,22 @@ class TdLibClientManager private constructor(private val appContext: Context) : 
             hashRaw.isNotBlank() &&
             hashRaw != PLACEHOLDER_API_HASH &&
             hashRaw.length >= 16
+    }
+
+    fun getEffectiveApiCredentials(): Pair<String, String> = resolveApiCredentials()
+
+    suspend fun updateCustomCredentials(apiId: String, apiHash: String) {
+        cachedCustomApiId = apiId.trim()
+        cachedCustomApiHash = apiHash.trim()
+        preferences.saveCustomTelegramApiCredentials(apiId, apiHash)
+        resetAndRestart()
+    }
+
+    suspend fun clearCustomCredentials() {
+        cachedCustomApiId = null
+        cachedCustomApiHash = null
+        preferences.clearCustomTelegramApiCredentials()
+        resetAndRestart()
     }
 
     @Synchronized
@@ -257,8 +300,9 @@ class TdLibClientManager private constructor(private val appContext: Context) : 
     }
 
     private fun sendTdlibParameters() {
-        val apiIdInt = BuildConfig.TELEGRAM_API_ID.trim().toIntOrNull()
-        val apiHashStr = BuildConfig.TELEGRAM_API_HASH.trim()
+        val (effectiveId, effectiveHash) = resolveApiCredentials()
+        val apiIdInt = effectiveId.trim().toIntOrNull()
+        val apiHashStr = effectiveHash.trim()
         if (apiIdInt == null || apiIdInt <= 0 || apiHashStr.isBlank() || apiHashStr == PLACEHOLDER_API_HASH) {
             _authState.value = TdAuthState.MissingApiCredentials
             return

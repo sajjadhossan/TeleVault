@@ -41,6 +41,11 @@
             android:exported="false" />
 
         <service
+            android:name=".data.sync.TelegramFileSyncService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <service
             android:name=".data.media.VaultMediaPlaybackService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />

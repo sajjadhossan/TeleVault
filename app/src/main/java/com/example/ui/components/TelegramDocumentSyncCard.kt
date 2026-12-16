@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ import androidx.work.WorkInfo
 import com.example.R
 import com.example.data.model.formatFileSize
 import com.example.data.sync.TelegramCloudDocumentSyncWorker
+import com.example.data.sync.TelegramSyncState
 import com.example.data.telegram.TelegramChatTarget
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.EmeraldSync
@@ -71,6 +73,7 @@ fun TelegramDocumentSyncCard(
     val shareableChats by viewModel.shareableChats.collectAsStateWithLifecycle()
     val securityPrefs by viewModel.securityPrefs.collectAsStateWithLifecycle()
     val workInfo by viewModel.documentSyncWorkInfo.collectAsStateWithLifecycle()
+    val syncServiceState by viewModel.telegramSyncServiceState.collectAsStateWithLifecycle()
 
     var selectedChat by remember { mutableStateOf<TelegramChatTarget?>(null) }
     var customChatIdText by remember { mutableStateOf("") }
@@ -387,6 +390,70 @@ fun TelegramDocumentSyncCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
+            if (syncServiceState !is TelegramSyncState.Idle) {
+                Surface(
+                    color = when (syncServiceState) {
+                        is TelegramSyncState.Success -> EmeraldSync.copy(alpha = 0.12f)
+                        is TelegramSyncState.Error -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                        else -> ElectricCyan.copy(alpha = 0.12f)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("telegram_sync_service_status_banner")
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when (val state = syncServiceState) {
+                                    is TelegramSyncState.Connecting -> "Connecting to Telegram MTProto…"
+                                    is TelegramSyncState.Syncing -> "Service Syncing [${state.currentIndex}/${state.totalCount}]"
+                                    is TelegramSyncState.Success -> "Service Sync Finished: ${state.syncedCount} uploaded"
+                                    is TelegramSyncState.Error -> "Service Sync Error: ${state.message}"
+                                    else -> ""
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = when (syncServiceState) {
+                                    is TelegramSyncState.Success -> EmeraldSync
+                                    is TelegramSyncState.Error -> MaterialTheme.colorScheme.error
+                                    else -> ElectricCyan
+                                }
+                            )
+
+                            if (syncServiceState is TelegramSyncState.Syncing || syncServiceState is TelegramSyncState.Connecting) {
+                                TextButton(
+                                    onClick = { viewModel.stopTelegramFileSyncService() },
+                                    modifier = Modifier.testTag("stop_telegram_file_sync_service_button")
+                                ) {
+                                    Text("Stop", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+
+                        if (syncServiceState is TelegramSyncState.Syncing) {
+                            val syncing = syncServiceState as TelegramSyncState.Syncing
+                            LinearProgressIndicator(
+                                progress = { syncing.progressPercent },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("sync_service_progress_bar"),
+                                color = ElectricCyan
+                            )
+                            Text(
+                                text = "File: ${syncing.currentFileName} → ${syncing.targetChatTitle}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             // Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -442,6 +509,26 @@ fun TelegramDocumentSyncCard(
                         Icon(Icons.Default.Close, contentDescription = "Cancel sync", tint = MaterialTheme.colorScheme.error)
                     }
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    viewModel.startTelegramFileSyncService(
+                        targetChatId = activeChatId.takeIf { it != 0L },
+                        topicId = activeTopicId,
+                        folderPath = folderPathText.ifBlank { "/Scans" },
+                        forceAll = forceResync
+                    )
+                },
+                enabled = syncServiceState !is TelegramSyncState.Syncing,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("start_telegram_file_sync_service_button"),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Start TDLib Foreground Service Sync")
             }
         }
     }

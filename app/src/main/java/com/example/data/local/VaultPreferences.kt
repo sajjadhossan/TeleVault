@@ -37,10 +37,13 @@ data class VaultSecurityPrefs(
     val autoBackupWifiOnly: Boolean = false,
     val autoBackupChargingOnly: Boolean = false,
     val autoDeletePermittedFolders: Set<String> = emptySet(),
+    val autoBackupEnabledFolders: Set<String> = emptySet(),
     val mountedSafTreeUri: String? = null,
     val vaultDestinationMode: VaultDestinationMode = VaultDestinationMode.PRIVATE_GROUP,
     val privateVaultChatId: Long? = null,
-    val privateVaultChatTitle: String = VaultPreferences.DEFAULT_PRIVATE_GROUP_TITLE
+    val privateVaultChatTitle: String = VaultPreferences.DEFAULT_PRIVATE_GROUP_TITLE,
+    val customTelegramApiId: String? = null,
+    val customTelegramApiHash: String? = null
 )
 
 class VaultPreferences(private val context: Context) {
@@ -63,10 +66,13 @@ class VaultPreferences(private val context: Context) {
         val AUTO_BACKUP_WIFI_ONLY = booleanPreferencesKey("auto_backup_wifi_only")
         val AUTO_BACKUP_CHARGING_ONLY = booleanPreferencesKey("auto_backup_charging_only")
         val AUTO_DELETE_PERMITTED_FOLDERS_CSV = stringPreferencesKey("auto_delete_permitted_folders_csv")
+        val AUTO_BACKUP_ENABLED_FOLDERS_CSV = stringPreferencesKey("auto_backup_enabled_folders_csv")
         val MOUNTED_SAF_TREE_URI = stringPreferencesKey("mounted_saf_tree_uri")
         val VAULT_DESTINATION_MODE = stringPreferencesKey("vault_destination_mode")
         val PRIVATE_VAULT_CHAT_ID = longPreferencesKey("private_vault_chat_id")
         val PRIVATE_VAULT_CHAT_TITLE = stringPreferencesKey("private_vault_chat_title")
+        val CUSTOM_TELEGRAM_API_ID = stringPreferencesKey("custom_telegram_api_id")
+        val CUSTOM_TELEGRAM_API_HASH = stringPreferencesKey("custom_telegram_api_hash")
     }
 
     val securityPrefs: Flow<VaultSecurityPrefs> = dataStore.data.map { prefs ->
@@ -92,13 +98,44 @@ class VaultPreferences(private val context: Context) {
                 ?.filter { it.isNotEmpty() }
                 ?.toSet()
                 .orEmpty(),
+            autoBackupEnabledFolders = prefs[Keys.AUTO_BACKUP_ENABLED_FOLDERS_CSV]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet()
+                .orEmpty(),
             mountedSafTreeUri = prefs[Keys.MOUNTED_SAF_TREE_URI],
             vaultDestinationMode = VaultDestinationMode.fromRaw(prefs[Keys.VAULT_DESTINATION_MODE]),
             privateVaultChatId = prefs[Keys.PRIVATE_VAULT_CHAT_ID],
             privateVaultChatTitle = prefs[Keys.PRIVATE_VAULT_CHAT_TITLE]
                 ?.takeIf { it.isNotBlank() }
-                ?: DEFAULT_PRIVATE_GROUP_TITLE
+                ?: DEFAULT_PRIVATE_GROUP_TITLE,
+            customTelegramApiId = prefs[Keys.CUSTOM_TELEGRAM_API_ID],
+            customTelegramApiHash = prefs[Keys.CUSTOM_TELEGRAM_API_HASH]
         )
+    }
+
+    val customTelegramApiCredentialsFlow: Flow<Pair<String?, String?>> = dataStore.data.map { prefs ->
+        prefs[Keys.CUSTOM_TELEGRAM_API_ID] to prefs[Keys.CUSTOM_TELEGRAM_API_HASH]
+    }
+
+    suspend fun getCustomTelegramApiCredentials(): Pair<String?, String?> {
+        val prefs = dataStore.data.first()
+        return prefs[Keys.CUSTOM_TELEGRAM_API_ID] to prefs[Keys.CUSTOM_TELEGRAM_API_HASH]
+    }
+
+    suspend fun saveCustomTelegramApiCredentials(apiId: String, apiHash: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.CUSTOM_TELEGRAM_API_ID] = apiId.trim()
+            prefs[Keys.CUSTOM_TELEGRAM_API_HASH] = apiHash.trim()
+        }
+    }
+
+    suspend fun clearCustomTelegramApiCredentials() {
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.CUSTOM_TELEGRAM_API_ID)
+            prefs.remove(Keys.CUSTOM_TELEGRAM_API_HASH)
+        }
     }
 
     suspend fun isAutoBackupEnabled(): Boolean =
@@ -243,6 +280,44 @@ class VaultPreferences(private val context: Context) {
                 current.remove(folderPath)
             }
             prefs[Keys.AUTO_DELETE_PERMITTED_FOLDERS_CSV] = current.joinToString(",")
+        }
+    }
+
+    val autoBackupEnabledFolders: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[Keys.AUTO_BACKUP_ENABLED_FOLDERS_CSV]
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
+    }
+
+    suspend fun isFolderAutoBackupEnabled(folderPath: String): Boolean {
+        val prefs = dataStore.data.first()
+        val globalAutoBackup = prefs[Keys.AUTO_BACKUP_TO_TELEGRAM] ?: true
+        val enabledSet = prefs[Keys.AUTO_BACKUP_ENABLED_FOLDERS_CSV]
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            .orEmpty()
+        return folderPath in enabledSet || (enabledSet.isEmpty() && globalAutoBackup)
+    }
+
+    suspend fun setFolderAutoBackupEnabled(folderPath: String, enabled: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.AUTO_BACKUP_ENABLED_FOLDERS_CSV]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.toMutableSet()
+                ?: mutableSetOf()
+            if (enabled) {
+                current.add(folderPath)
+            } else {
+                current.remove(folderPath)
+            }
+            prefs[Keys.AUTO_BACKUP_ENABLED_FOLDERS_CSV] = current.joinToString(",")
         }
     }
 }

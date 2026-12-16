@@ -95,6 +95,7 @@ fun FolderBackupHubSheet(
     val folderProgressList by viewModel.folderBackupProgressList.collectAsStateWithLifecycle()
     val securityPrefs by viewModel.securityPrefs.collectAsStateWithLifecycle()
     val permittedAutoDeleteFolders by viewModel.permittedAutoDeleteFolders.collectAsStateWithLifecycle()
+    val autoBackupEnabledFolders by viewModel.autoBackupEnabledFolders.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     val busyLabel by viewModel.busyLabel.collectAsStateWithLifecycle()
 
@@ -400,11 +401,16 @@ fun FolderBackupHubSheet(
                 } else {
                     items(filteredFolders, key = { it.folderFullPath }) { item ->
                         val isFolderPermitted = securityPrefs.autoDeleteAfterBackup || item.folderFullPath in permittedAutoDeleteFolders
+                        val isAutoBackup = item.folderFullPath in autoBackupEnabledFolders || (autoBackupEnabledFolders.isEmpty() && securityPrefs.autoBackupToTelegram)
                         FolderBackupProgressCard(
                             progress = item,
                             isAutoDeletePermitted = isFolderPermitted,
+                            isAutoBackupEnabled = isAutoBackup,
                             onToggleAutoDeletePermission = { permitted ->
                                 viewModel.setFolderAutoDeletePermission(item.folderFullPath, permitted)
+                            },
+                            onToggleAutoBackupEnabled = { enabled ->
+                                viewModel.setFolderAutoBackupEnabled(item.folderFullPath, enabled)
                             },
                             onBackupFolder = { viewModel.queueFolderBackup(item.folderFullPath) },
                             onFreeUpFolder = { viewModel.freeUpStorageForFolder(item.folderFullPath) }
@@ -422,7 +428,9 @@ fun FolderBackupHubSheet(
 fun FolderBackupProgressCard(
     progress: FolderBackupProgress,
     isAutoDeletePermitted: Boolean,
+    isAutoBackupEnabled: Boolean,
     onToggleAutoDeletePermission: (Boolean) -> Unit,
+    onToggleAutoBackupEnabled: (Boolean) -> Unit,
     onBackupFolder: () -> Unit,
     onFreeUpFolder: () -> Unit,
     modifier: Modifier = Modifier
@@ -539,8 +547,47 @@ fun FolderBackupProgressCard(
                 )
             }
 
-            // Folder Auto-Delete Permission Row
+            // Folder Auto-Backup Row
             Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = Icons.Default.CloudSync,
+                        contentDescription = null,
+                        tint = ElectricCyan,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Auto-backup folder to cloud",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = if (isAutoBackupEnabled) "Automatically syncs files in this folder" else "Manual sync only",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Switch(
+                    checked = isAutoBackupEnabled,
+                    onCheckedChange = onToggleAutoBackupEnabled,
+                    modifier = Modifier.testTag("folder_auto_backup_switch_${progress.folderName}")
+                )
+            }
+
+            // Folder Auto-Delete Permission Row
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -560,7 +607,7 @@ fun FolderBackupProgressCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "Auto-delete local files",
+                            text = "Auto-delete local files (Free space)",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium
                         )

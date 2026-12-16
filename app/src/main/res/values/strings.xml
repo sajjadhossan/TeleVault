@@ -147,4 +147,14 @@
     <string name="converter_pick_from_device">Browse Device</string>
     <string name="converter_quick_text_note">Text / Note to PDF</string>
     <string name="converter_recent_conversions">Recent Conversions</string>
+
+    <!-- Telegram API Login & File Sync Service -->
+    <string name="telegram_api_setup_title">Telegram API Configuration</string>
+    <string name="telegram_api_id_label">Telegram API ID</string>
+    <string name="telegram_api_hash_label">Telegram API Hash</string>
+    <string name="telegram_api_save_connect">Save &amp; Connect to Telegram</string>
+    <string name="telegram_sync_service_title">Telegram File Sync Service</string>
+    <string name="telegram_sync_service_desc">Synchronize local documents and media with Telegram using TDLib</string>
+    <string name="telegram_sync_service_start">Start Background Sync</string>
+    <string name="telegram_sync_service_stop">Stop Sync</string>
 </resources>

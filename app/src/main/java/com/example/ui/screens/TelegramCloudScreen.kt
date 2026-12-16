@@ -1,7 +1,9 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -70,6 +73,7 @@ import com.example.data.model.formatFileSize
 import com.example.ui.auth.onGoogleSignInClicked
 import com.example.ui.auth.signOutFromVault
 import com.example.ui.components.StorageCleanerCard
+import com.example.ui.components.StorageBreakdownChartCard
 import com.example.ui.components.TelegramDocumentSyncCard
 import com.example.ui.theme.AmberAudio
 import com.example.ui.theme.ElectricCyan
@@ -78,7 +82,8 @@ import com.example.viewmodel.VaultViewModel
 
 @Composable
 fun TelegramCloudScreen(
-    viewModel: VaultViewModel
+    viewModel: VaultViewModel,
+    onNavigateToCloudFileManager: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -127,6 +132,59 @@ fun TelegramCloudScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        if (onNavigateToCloudFileManager != null) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = ElectricCyan.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onNavigateToCloudFileManager() }
+                    .testTag("open_cloud_file_manager_banner")
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = ElectricCyan.copy(alpha = 0.2f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.CloudSync, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "Offline Cloud File Manager",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Folders, local caching & swipe actions",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Button(
+                        onClick = onNavigateToCloudFileManager,
+                        colors = ButtonDefaults.buttonColors(containerColor = ElectricCyan, contentColor = MaterialTheme.colorScheme.surface),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Open")
+                    }
+                }
+            }
         }
 
         // 1. Connected Telegram Account & Auto-Backup Card
@@ -504,7 +562,19 @@ fun TelegramCloudScreen(
         // 1C. Cloud-Only Storage Optimizer & Cleaner (Task 5)
         StorageCleanerCard(viewModel = viewModel)
 
-        // 1C. Active Telegram Sessions Management Card (TDLib GetActiveSessions / TerminateSession)
+        // 1D. Storage Breakdown Chart by File Types (Images, Docs, Videos, etc.)
+        val allFiles = (filesState as? UiState.Success)?.data.orEmpty()
+        StorageBreakdownChartCard(
+            files = allFiles,
+            initialCloudOnlyScope = true,
+            title = "Cloud Storage Breakdown",
+            subtitle = "Visual distribution across images, docs, videos & media",
+            onCategorySelected = {
+                onNavigateToCloudFileManager?.invoke()
+            }
+        )
+
+        // 1E. Active Telegram Sessions Management Card (TDLib GetActiveSessions / TerminateSession)
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,

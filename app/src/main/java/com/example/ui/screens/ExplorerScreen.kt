@@ -111,12 +111,15 @@ fun ExplorerScreen(
     onNavigateToCloud: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToCacheManager: () -> Unit = {},
-    onNavigateToConverter: () -> Unit = {}
+    onNavigateToConverter: () -> Unit = {},
+    onNavigateToCloudFileManager: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val foldersState by viewModel.foldersState.collectAsStateWithLifecycle()
     val filesState by viewModel.filesState.collectAsStateWithLifecycle()
     val securityPrefs by viewModel.securityPrefs.collectAsStateWithLifecycle()
+    val autoBackupFolders by viewModel.autoBackupEnabledFolders.collectAsStateWithLifecycle()
+    val permittedAutoDeleteFolders by viewModel.permittedAutoDeleteFolders.collectAsStateWithLifecycle()
     val uploadProgress by viewModel.uploadProgressByPath.collectAsStateWithLifecycle()
     val currentPath by viewModel.currentFolderPath.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -395,6 +398,12 @@ fun ExplorerScreen(
                     tag = "open_converter_chip",
                     onClick = onNavigateToConverter
                 )
+                ExplorerActionChip(
+                    icon = Icons.Default.CloudSync,
+                    label = "Cloud Manager",
+                    tag = "open_cloud_file_manager_chip",
+                    onClick = onNavigateToCloudFileManager
+                )
             }
         }
 
@@ -460,10 +469,27 @@ fun ExplorerScreen(
                             (it.folderPath == folder.fullPath || it.folderPath.startsWith(folder.fullPath + "/")) &&
                             (it.fileSyncStatus == SyncStatus.SYNCED || !it.telegramFileId.isNullOrBlank())
                         }
+                        val isAutoDelete = securityPrefs.autoDeleteAfterBackup || folder.fullPath in permittedAutoDeleteFolders
+                        val isAutoBackup = folder.fullPath in autoBackupFolders || (autoBackupFolders.isEmpty() && securityPrefs.autoBackupToTelegram)
+
                         VaultFolderCard(
                             folder = folder,
                             fileCount = count,
                             backedUpCount = backedCount,
+                            isAutoBackupEnabled = isAutoBackup,
+                            isAutoDeleteEnabled = isAutoDelete,
+                            onToggleAutoBackup = { enabled ->
+                                viewModel.setFolderAutoBackupEnabled(folder.fullPath, enabled)
+                            },
+                            onToggleAutoDelete = { enabled ->
+                                viewModel.setFolderAutoDeletePermission(folder.fullPath, enabled)
+                            },
+                            onBackupNow = {
+                                viewModel.queueFolderBackup(folder.fullPath)
+                            },
+                            onFreeSpaceNow = {
+                                viewModel.freeUpStorageForFolder(folder.fullPath)
+                            },
                             onClick = { viewModel.navigateToFolder(folder.fullPath) },
                             onBindTopic = { folderToBindTopic = folder },
                             modifier = Modifier.weight(1f)

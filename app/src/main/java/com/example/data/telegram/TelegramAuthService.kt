@@ -219,4 +219,14 @@ class TelegramAuthService(
         _activeSessions.value = emptyList()
         tdLibManager.logOut()
     }
+
+    suspend fun saveCustomCredentials(apiId: String, apiHash: String) {
+        tdLibManager.updateCustomCredentials(apiId, apiHash)
+    }
+
+    suspend fun clearCustomCredentials() {
+        tdLibManager.clearCustomCredentials()
+    }
+
+    fun getEffectiveApiCredentials(): Pair<String, String> = tdLibManager.getEffectiveApiCredentials()
 }

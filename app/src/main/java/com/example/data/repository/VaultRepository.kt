@@ -61,6 +61,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import androidx.work.WorkInfo
 import com.example.data.sync.TelegramCloudDocumentSyncWorker
+import com.example.data.sync.TelegramFileSyncService
 import java.io.File
 import java.util.UUID
 
@@ -86,6 +87,8 @@ interface VaultStorageRepository {
     suspend fun ensureUserVaultInitialized(): Result<Unit>
     suspend fun syncVaultMetadataToFirestore(): Result<Unit>
     suspend fun createFolder(name: String, parentPath: String, accent: FolderAccent, isSecret: Boolean = false): Result<String>
+    suspend fun moveFileToFolder(fileId: String, targetFolderPath: String): Result<Unit>
+    suspend fun moveFilesToFolder(fileIds: List<String>, targetFolderPath: String): Result<Int>
     suspend fun toggleSecretFile(fileId: String, isSecret: Boolean): Result<Unit>
     suspend fun toggleSecretFolder(folderId: String, isSecret: Boolean): Result<Unit>
     suspend fun updateFileSnippet(fileId: String, snippet: String): Result<Unit>
@@ -159,6 +162,9 @@ interface VaultStorageRepository {
     suspend fun setIncludeHiddenFolders(enabled: Boolean)
     val permittedAutoDeleteFolders: Flow<Set<String>>
     suspend fun setFolderAutoDeletePermission(folderPath: String, permitted: Boolean)
+    val autoBackupEnabledFolders: Flow<Set<String>>
+    suspend fun setFolderAutoBackupEnabled(folderPath: String, enabled: Boolean)
+    suspend fun isFolderAutoBackupEnabled(folderPath: String): Boolean
 
     // Background Document Cloud Sync (WorkManager + TDLib)
     fun scheduleDocumentSyncToTelegramChat(
@@ -181,6 +187,16 @@ interface VaultStorageRepository {
     fun cancelDocumentSync(targetChatId: Long? = null)
     fun observeDocumentSyncWork(workId: UUID): Flow<WorkInfo?>
     fun observeDocumentSyncForChat(targetChatId: Long): Flow<List<WorkInfo>>
+
+    // Telegram Foreground File Sync Service (TDLib)
+    fun startTelegramFileSyncService(
+        targetChatId: Long? = null,
+        topicId: Int? = null,
+        fileId: String? = null,
+        folderPath: String? = null,
+        forceAll: Boolean = false
+    )
+    fun stopTelegramFileSyncService()
 }
 
 data class CloudRestoreReport(
@@ -828,6 +844,26 @@ class VaultRepository(
         }
     }
 
+    override suspend fun moveFileToFolder(fileId: String, targetFolderPath: String): Result<Unit> {
+        return try {
+            val safeFolder = scannerEngine.normalizeFolderPath(targetFolderPath).take(600)
+            localDataSource.updateFileFolder(fileId, safeFolder)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun moveFilesToFolder(fileIds: List<String>, targetFolderPath: String): Result<Int> {
+        return try {
+            val safeFolder = scannerEngine.normalizeFolderPath(targetFolderPath).take(600)
+            localDataSource.updateFilesFolder(fileIds, safeFolder)
+            Result.success(fileIds.size)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun registerScannedOrCreatedFile(
         candidate: ScannedFileCandidate,
         actionForLog: ActivityAction?,
@@ -848,7 +884,8 @@ class VaultRepository(
                 existingLocal.sha256Hash == safeHash &&
                 !existingLocal.telegramFileId.isNullOrBlank()
 
-            val shouldAutoBackup = triggerAutoBackup && !alreadyBackedUp && preferences.isAutoBackupEnabled()
+            val isFolderAutoBackup = preferences.isFolderAutoBackupEnabled(safeFolder)
+            val shouldAutoBackup = (triggerAutoBackup || isFolderAutoBackup) && !alreadyBackedUp && preferences.isAutoBackupEnabled()
 
             val parentFolderEntity = localDataSource.getFolderByPath(ownerKey, safeFolder)
             val isSecretFolder = safeFolder.startsWith("/Secret", ignoreCase = true) ||
@@ -1621,6 +1658,18 @@ class VaultRepository(
         preferences.setFolderAutoDeletePermission(folderPath, permitted)
     }
 
+    override val autoBackupEnabledFolders: Flow<Set<String>> = preferences.autoBackupEnabledFolders
+
+    override suspend fun setFolderAutoBackupEnabled(folderPath: String, enabled: Boolean) {
+        preferences.setFolderAutoBackupEnabled(folderPath, enabled)
+        if (enabled) {
+            queueFolderBackup(folderPath)
+        }
+    }
+
+    override suspend fun isFolderAutoBackupEnabled(folderPath: String): Boolean =
+        preferences.isFolderAutoBackupEnabled(folderPath)
+
     override fun scheduleDocumentSyncToTelegramChat(
         targetChatId: Long,
         forumTopicId: Int?,
@@ -1669,6 +1718,27 @@ class VaultRepository(
 
     override fun observeDocumentSyncForChat(targetChatId: Long): Flow<List<WorkInfo>> {
         return TelegramCloudDocumentSyncWorker.observeWorkForChat(appContext, targetChatId)
+    }
+
+    override fun startTelegramFileSyncService(
+        targetChatId: Long?,
+        topicId: Int?,
+        fileId: String?,
+        folderPath: String?,
+        forceAll: Boolean
+    ) {
+        TelegramFileSyncService.start(
+            context = appContext,
+            chatId = targetChatId,
+            topicId = topicId,
+            fileId = fileId,
+            folderPath = folderPath,
+            forceAll = forceAll
+        )
+    }
+
+    override fun stopTelegramFileSyncService() {
+        TelegramFileSyncService.stop(appContext)
     }
 }
 

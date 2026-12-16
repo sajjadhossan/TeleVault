@@ -128,6 +128,20 @@ interface VaultDao {
         updatedAtMs: Long = System.currentTimeMillis()
     )
 
+    @Query("UPDATE local_vault_files SET folderPath = :folderPath, updatedAtEpochMs = :updatedAtMs WHERE id = :fileId")
+    suspend fun updateFileFolder(
+        fileId: String,
+        folderPath: String,
+        updatedAtMs: Long = System.currentTimeMillis()
+    )
+
+    @Query("UPDATE local_vault_files SET folderPath = :folderPath, updatedAtEpochMs = :updatedAtMs WHERE id IN (:fileIds)")
+    suspend fun updateFilesFolder(
+        fileIds: List<String>,
+        folderPath: String,
+        updatedAtMs: Long = System.currentTimeMillis()
+    )
+
     @Query("UPDATE local_vault_files SET isSecret = :isSecret, updatedAtEpochMs = :updatedAtMs WHERE id = :fileId")
     suspend fun updateFileSecretStatus(
         fileId: String,

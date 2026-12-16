@@ -29,19 +29,24 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -89,6 +94,23 @@ fun TelegramLoginScreen(
     val otpInput by viewModel.otpInput.collectAsStateWithLifecycle()
     val passwordInput by viewModel.passwordInput.collectAsStateWithLifecycle()
     val resendCooldown by viewModel.resendCooldownSeconds.collectAsStateWithLifecycle()
+    val customApiId by viewModel.customApiIdInput.collectAsStateWithLifecycle()
+    val customApiHash by viewModel.customApiHashInput.collectAsStateWithLifecycle()
+    val showApiSetupDialog by viewModel.showApiSetupDialog.collectAsStateWithLifecycle()
+    val apiSetupError by viewModel.apiSetupErrorMessage.collectAsStateWithLifecycle()
+
+    if (showApiSetupDialog) {
+        TelegramApiSetupDialog(
+            apiIdInput = customApiId,
+            apiHashInput = customApiHash,
+            errorMessage = apiSetupError,
+            onApiIdChange = { viewModel.updateCustomApiId(it) },
+            onApiHashChange = { viewModel.updateCustomApiHash(it) },
+            onSave = { viewModel.saveCustomApiCredentials() },
+            onClear = { viewModel.clearCustomApiCredentials() },
+            onDismiss = { viewModel.setShowApiSetupDialog(false) }
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -163,9 +185,34 @@ fun TelegramLoginScreen(
                     textAlign = TextAlign.Center
                 )
 
-                if (authState !is TdAuthState.MissingApiCredentials) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ConnectionStatusBadge(connectionState = connectionState)
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (authState !is TdAuthState.MissingApiCredentials) {
+                        ConnectionStatusBadge(connectionState = connectionState)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    AssistChip(
+                        onClick = { viewModel.setShowApiSetupDialog(true) },
+                        label = { Text("Telegram API Setup", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = "Configure Telegram API Credentials",
+                                tint = ElectricCyan,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = VaultMidnight.copy(alpha = 0.7f),
+                            labelColor = ElectricCyan
+                        ),
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.4f)),
+                        modifier = Modifier.testTag("open_api_credentials_dialog_button")
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -184,6 +231,12 @@ fun TelegramLoginScreen(
                         when (state) {
                             is TdAuthState.MissingApiCredentials -> {
                                 MissingCredentialsCard(
+                                    apiIdInput = customApiId,
+                                    apiHashInput = customApiHash,
+                                    errorMessage = apiSetupError,
+                                    onApiIdChange = { viewModel.updateCustomApiId(it) },
+                                    onApiHashChange = { viewModel.updateCustomApiHash(it) },
+                                    onSaveCredentials = { viewModel.saveCustomApiCredentials() },
                                     onRetry = { viewModel.retryInitialization() }
                                 )
                             }
@@ -674,44 +727,259 @@ private fun PasswordStepContent(
 }
 
 @Composable
-private fun MissingCredentialsCard(onRetry: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun MissingCredentialsCard(
+    apiIdInput: String,
+    apiHashInput: String,
+    errorMessage: String?,
+    onApiIdChange: (String) -> Unit,
+    onApiHashChange: (String) -> Unit,
+    onSaveCredentials: () -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Security, contentDescription = null, tint = AmberAudio)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Telegram API Secrets Required",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White
-            )
-        }
-        Text(
-            text = "Add your TELEGRAM_API_ID and TELEGRAM_API_HASH in the AI Studio Secrets panel and rebuild to enable live Telegram OTP login and Saved Messages backup.",
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFD5E6F5)
-        )
-        Surface(
-            color = VaultMidnight,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("• TELEGRAM_API_ID", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
-                Text("• TELEGRAM_API_HASH", style = MaterialTheme.typography.labelMedium, color = ElectricCyan)
+            Surface(color = AmberAudio.copy(alpha = 0.16f), shape = CircleShape) {
+                Icon(
+                    imageVector = Icons.Default.Key,
+                    contentDescription = null,
+                    tint = AmberAudio,
+                    modifier = Modifier.padding(10.dp).size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "Configure Telegram API",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
+                )
+                Text(
+                    text = "Enter your custom API credentials or configure secrets",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFD5E6F5)
+                )
             }
         }
+
+        Text(
+            text = "To connect to MTProto Telegram servers, enter your Telegram API ID and API Hash obtained from https://my.telegram.org (under API development tools).",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFFB5CCE2)
+        )
+
+        OutlinedTextField(
+            value = apiIdInput,
+            onValueChange = onApiIdChange,
+            label = { Text("Telegram API ID") },
+            placeholder = { Text("e.g. 12345678") },
+            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, tint = ElectricCyan) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ElectricCyan,
+                unfocusedBorderColor = Color(0xFF3E5A78),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedLabelColor = ElectricCyan,
+                unfocusedLabelColor = Color(0xFF9EB9D4)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_api_id_input")
+        )
+
+        OutlinedTextField(
+            value = apiHashInput,
+            onValueChange = onApiHashChange,
+            label = { Text("Telegram API Hash") },
+            placeholder = { Text("e.g. 0123456789abcdef0123456789abcdef") },
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = ElectricCyan) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = ElectricCyan,
+                unfocusedBorderColor = Color(0xFF3E5A78),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedLabelColor = ElectricCyan,
+                unfocusedLabelColor = Color(0xFF9EB9D4)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("custom_api_hash_input")
+        )
+
+        if (!errorMessage.isNullOrBlank()) {
+            Text(
+                text = errorMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFFFB4AB)
+            )
+        }
+
+        Button(
+            onClick = onSaveCredentials,
+            enabled = apiIdInput.isNotBlank() && apiHashInput.isNotBlank(),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = ElectricCyan,
+                contentColor = VaultObsidian
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag("save_custom_api_credentials_button")
+        ) {
+            Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Save & Connect to Telegram",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
         OutlinedButton(
             onClick = onRetry,
-            border = BorderStroke(1.dp, ElectricCyan),
+            border = BorderStroke(1.dp, Color(0xFF3E5A78)),
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("retry_credentials_check_button")
         ) {
-            Icon(Icons.Default.Refresh, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFFB5CCE2), modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Check Again", color = ElectricCyan)
+            Text("Check Build Environment Secrets", color = Color(0xFFB5CCE2))
         }
     }
+}
+
+@Composable
+fun TelegramApiSetupDialog(
+    apiIdInput: String,
+    apiHashInput: String,
+    errorMessage: String?,
+    onApiIdChange: (String) -> Unit,
+    onApiHashChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VaultDeepSlate,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = ElectricCyan.copy(alpha = 0.16f), shape = CircleShape) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = ElectricCyan,
+                        modifier = Modifier.padding(8.dp).size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Telegram API Configuration",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Obtain your API ID and API Hash from https://my.telegram.org -> API development tools. Credentials are encrypted and saved locally.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFB5CCE2)
+                )
+
+                OutlinedTextField(
+                    value = apiIdInput,
+                    onValueChange = onApiIdChange,
+                    label = { Text("API ID (numeric)") },
+                    placeholder = { Text("12345678") },
+                    leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, tint = ElectricCyan) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ElectricCyan,
+                        unfocusedBorderColor = Color(0xFF3E5A78),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = ElectricCyan,
+                        unfocusedLabelColor = Color(0xFF9EB9D4)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dialog_custom_api_id_input")
+                )
+
+                OutlinedTextField(
+                    value = apiHashInput,
+                    onValueChange = onApiHashChange,
+                    label = { Text("API Hash (32-character hex)") },
+                    placeholder = { Text("abcdef0123456789abcdef0123456789") },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = ElectricCyan) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ElectricCyan,
+                        unfocusedBorderColor = Color(0xFF3E5A78),
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = ElectricCyan,
+                        unfocusedLabelColor = Color(0xFF9EB9D4)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dialog_custom_api_hash_input")
+                )
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFFFB4AB)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onSave,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ElectricCyan,
+                    contentColor = VaultObsidian
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.testTag("dialog_save_api_credentials_button")
+            ) {
+                Text("Save & Apply", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = onClear,
+                    modifier = Modifier.testTag("dialog_clear_api_credentials_button")
+                ) {
+                    Text("Clear", color = Color(0xFFFFB4AB))
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("dialog_cancel_api_credentials_button")
+                ) {
+                    Text("Cancel", color = Color(0xFFB5CCE2))
+                }
+            }
+        }
+    )
 }
 
 @Composable

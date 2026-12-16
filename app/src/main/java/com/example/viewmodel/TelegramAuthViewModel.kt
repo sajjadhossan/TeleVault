@@ -32,9 +32,28 @@ class TelegramAuthViewModel(
     private val _resendCooldownSeconds = MutableStateFlow(0)
     val resendCooldownSeconds: StateFlow<Int> = _resendCooldownSeconds.asStateFlow()
 
+    private val _customApiIdInput = MutableStateFlow("")
+    val customApiIdInput: StateFlow<String> = _customApiIdInput.asStateFlow()
+
+    private val _customApiHashInput = MutableStateFlow("")
+    val customApiHashInput: StateFlow<String> = _customApiHashInput.asStateFlow()
+
+    private val _showApiSetupDialog = MutableStateFlow(false)
+    val showApiSetupDialog: StateFlow<Boolean> = _showApiSetupDialog.asStateFlow()
+
+    private val _apiSetupErrorMessage = MutableStateFlow<String?>(null)
+    val apiSetupErrorMessage: StateFlow<String?> = _apiSetupErrorMessage.asStateFlow()
+
     private var cooldownJob: Job? = null
 
     init {
+        val (effId, effHash) = authService.getEffectiveApiCredentials()
+        if (effId.isNotBlank() && effId != "YOUR_TELEGRAM_API_ID") {
+            _customApiIdInput.value = effId
+        }
+        if (effHash.isNotBlank() && effHash != "YOUR_TELEGRAM_API_HASH") {
+            _customApiHashInput.value = effHash
+        }
         authService.initializeSession()
         viewModelScope.launch {
             authService.authState.collect { state ->
@@ -98,6 +117,57 @@ class TelegramAuthViewModel(
 
     fun retryInitialization() {
         authService.resetAndRestartSession()
+    }
+
+    fun updateCustomApiId(value: String) {
+        _customApiIdInput.value = value.filter { it.isDigit() }
+        _apiSetupErrorMessage.value = null
+    }
+
+    fun updateCustomApiHash(value: String) {
+        _customApiHashInput.value = value.trim()
+        _apiSetupErrorMessage.value = null
+    }
+
+    fun setShowApiSetupDialog(show: Boolean) {
+        _showApiSetupDialog.value = show
+        if (show) {
+            val (effId, effHash) = authService.getEffectiveApiCredentials()
+            if (_customApiIdInput.value.isBlank() && effId.isNotBlank() && effId != "YOUR_TELEGRAM_API_ID") {
+                _customApiIdInput.value = effId
+            }
+            if (_customApiHashInput.value.isBlank() && effHash.isNotBlank() && effHash != "YOUR_TELEGRAM_API_HASH") {
+                _customApiHashInput.value = effHash
+            }
+            _apiSetupErrorMessage.value = null
+        }
+    }
+
+    fun saveCustomApiCredentials() {
+        val id = _customApiIdInput.value.trim()
+        val hash = _customApiHashInput.value.trim()
+        val parsedId = id.toIntOrNull()
+        if (parsedId == null || parsedId <= 0) {
+            _apiSetupErrorMessage.value = "Enter a valid numeric Telegram API ID (e.g. 12345678)."
+            return
+        }
+        if (hash.length < 16) {
+            _apiSetupErrorMessage.value = "Enter a valid Telegram API Hash (32-character hex string)."
+            return
+        }
+        viewModelScope.launch {
+            authService.saveCustomCredentials(id, hash)
+            _showApiSetupDialog.value = false
+        }
+    }
+
+    fun clearCustomApiCredentials() {
+        viewModelScope.launch {
+            authService.clearCustomCredentials()
+            _customApiIdInput.value = ""
+            _customApiHashInput.value = ""
+            _showApiSetupDialog.value = false
+        }
     }
 
     private fun startResendCooldown(seconds: Int) {
