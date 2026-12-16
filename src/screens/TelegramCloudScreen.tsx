@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useVault } from '../context/VaultContext';
 import { formatFileSize, FolderBackupProgress } from '../types/vault';
-import { StorageAnalyticsBreakdown } from '../components/StorageAnalyticsBreakdown';
 import {
   Cloud,
   Shield,
@@ -126,9 +125,6 @@ export const TelegramCloudScreen: React.FC = () => {
             <span>Disconnect</span>
           </button>
         </div>
-
-        {/* Visual Data Analytics Breakdown */}
-        <StorageAnalyticsBreakdown />
 
         {/* 2-Column Grid: Backup Config & Sync Queue */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
