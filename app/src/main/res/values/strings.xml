@@ -1,0 +1,169 @@
+<resources>
+    <string name="app_name">TeleVault</string>
+    <string name="app_tagline">Telegram-Integrated Encrypted File Vault &amp; Studio</string>
+
+    <!-- Auth -->
+    <string name="auth_title">TeleVault</string>
+    <string name="auth_subtitle">Cloud-synced Telegram file storage, document scanner, media gallery, and format studio with AES-256 offline protection.</string>
+    <string name="telegram_login_subtitle">আপনার টেলিগ্রাম অ্যাকাউন্ট দিয়ে লগইন করুন — ড্রাইভের সব ফাইল অটোমেটিক টেলিগ্রামে ব্যাকআপ হয়ে যাবে।</string>
+    <string name="auth_google_sign_in">Sign in with Google</string>
+    <string name="auth_sign_out">Sign Out</string>
+    <string name="auth_feature_telegram">Telegram OTP Sync</string>
+    <string name="auth_feature_scanner">Shadow-Free Scanner</string>
+    <string name="auth_feature_converter">PDF &amp; Excel Studio</string>
+    <string name="auth_feature_offline">AES-256 Offline Lock</string>
+
+    <!-- Navigation -->
+    <string name="nav_explorer">Vault</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_scanner">Scanner</string>
+    <string name="nav_tools">Studio</string>
+    <string name="nav_cloud">Cloud</string>
+
+    <!-- Explorer -->
+    <string name="explorer_search_hint">Search files, folders, or extensions…</string>
+    <string name="explorer_scan_folder">Scan Folder</string>
+    <string name="explorer_import_media">Import Media</string>
+    <string name="explorer_import_docs">Import Docs</string>
+    <string name="explorer_new_folder">New Folder</string>
+    <string name="explorer_empty_title">This folder is empty</string>
+    <string name="explorer_empty_subtitle">Scan a device folder with Storage Access Framework, import media via Android Photo Picker, or scan a paper document.</string>
+
+    <!-- Scanner -->
+    <string name="scanner_title">Document Scanner</string>
+    <string name="scanner_capture">Capture Page</string>
+    <string name="scanner_import_photo">Import Photo</string>
+    <string name="scanner_save_pdf">Save PDF</string>
+    <string name="scanner_save_image">Save JPG</string>
+    <string name="scanner_auto_crop">Auto-Detect Corners</string>
+    <string name="scanner_apply_crop">Apply Deskew Crop</string>
+    <string name="scanner_camera_permission_title">Camera Access for Document Scanning</string>
+    <string name="scanner_camera_permission_desc">Grant camera permission to scan receipts, contracts, and whiteboards live, or import photos without camera access.</string>
+    <string name="scanner_grant_camera">Enable Camera</string>
+
+    <!-- Tools -->
+    <string name="tools_title">Converter &amp; Photo Studio</string>
+    <string name="tools_photo_optimizer">Photo Crop &amp; Compressor</string>
+    <string name="tools_format_converters">Built-In Format Converters</string>
+
+    <!-- Cloud & Telegram -->
+    <string name="cloud_title">Telegram &amp; Cloud Sync</string>
+    <string name="telegram_otp_title">Telegram OTP Authentication</string>
+    <string name="telegram_send_otp">Request OTP Code</string>
+    <string name="telegram_verify_otp">Verify &amp; Link Session</string>
+    <string name="offline_lock_title">Offline Vault Security</string>
+    <string name="vault_destination_title">Telegram Backup Destination</string>
+    <string name="chunking_feature_title">2GB+ Smart Auto-Split &amp; Merge Active</string>
+    <string name="chunking_feature_desc">Files larger than 1.90 GB are streamed into sequential parts, uploaded automatically, and reassembled with SHA-256 verification on download.</string>
+    <string name="share_telegram_title">Share to Telegram Chat</string>
+    <string name="cloud_restore_title">Two-Way Cloud Sync &amp; Restore</string>
+    <string name="cloud_restore_desc">Pull backed-up folders, Forum Topics, single files, and 2GB+ multi-part files directly from your Telegram Private Group &amp; Saved Messages onto this device.</string>
+    <string name="cloud_restore_button">Restore Index from Telegram Cloud</string>
+
+    <!-- Background Transfer Manager (Task 4) -->
+    <string name="transfers_title">Transfer Manager</string>
+    <string name="transfers_active_header">Active Background Queue</string>
+    <string name="transfers_completed_header">Transfer History</string>
+    <string name="transfers_clear">Clear Finished</string>
+    <string name="transfers_empty">No transfers in progress</string>
+
+    <!-- Storage Cleaner (Task 5) -->
+    <string name="storage_cleaner_title">Storage Optimizer &amp; Cloud Only</string>
+    <string name="storage_free_space_action">Free Up Space</string>
+    <string name="storage_cleaner_desc">Safely delete locally cached files that are already backed up in Telegram. The file record remains in your vault with instant cloud streaming and one-tap re-download.</string>
+    <string name="storage_download_action">Download to Device</string>
+    <string name="storage_cloud_only_badge">Cloud Only</string>
+
+    <!-- Cloud Streaming (Task 6) -->
+    <string name="cloud_stream_title">Telegram Cloud Streaming</string>
+    <string name="cloud_stream_buffering">Buffering from Telegram Cloud…</string>
+    <string name="cloud_stream_ready">Streaming active</string>
+
+    <!-- Phone Auto-Backup & Storage Space Saver (Tasks 9 & 10) -->
+    <string name="backup_hub_title">Phone Cloud Backup Hub</string>
+    <string name="backup_entire_phone">Backup Entire Phone</string>
+    <string name="backup_auto_delete_title">Auto-Delete Local Files</string>
+    <string name="backup_auto_delete_desc">Delete verified files from device after Telegram upload to save space</string>
+    <string name="backup_include_hidden_title">Scan Hidden Folders (.*)</string>
+    <string name="backup_include_hidden_desc">Include dot-prefixed directories and files in backup telemetry</string>
+    <string name="backup_folder_progress_format">%1$d/%2$d files backed up (%3$d%%)</string>
+
+    <!-- Document Cloud Sync (WorkManager) -->
+    <string name="doc_sync_title">Telegram Document Cloud Sync</string>
+    <string name="doc_sync_desc">Synchronize local scanned documents and PDFs with any Telegram chat, group, or channel in background via WorkManager.</string>
+    <string name="doc_sync_button">Sync Documents</string>
+    <string name="doc_sync_periodic_button">Auto Periodic Sync (6h)</string>
+    <string name="doc_sync_in_progress">Syncing documents to Telegram in background…</string>
+
+    <!-- Document Search Interface -->
+    <string name="doc_search_title">Document Search &amp; Content Tags</string>
+    <string name="doc_search_hint">Search documents by name, content, or #tag…</string>
+    <string name="doc_search_docs_only">Documents Only</string>
+    <string name="doc_search_all_files">All Files</string>
+    <string name="doc_search_entire_vault">Entire Repository</string>
+    <string name="doc_search_current_folder">Current Folder</string>
+    <string name="doc_search_clear_all">Clear All</string>
+    <string name="doc_search_tags_header">Content Tags</string>
+    <string name="doc_search_no_results">No documents match the search criteria</string>
+    <string name="doc_search_no_results_desc">Try searching with a different keyword, removing a tag filter, or searching across the entire repository.</string>
+
+    <!-- Document Classifier & Tag Suggester -->
+    <string name="doc_classifier_title">Smart Document Classifier</string>
+    <string name="doc_classifier_suggested_tags">Suggested Content Tags</string>
+    <string name="doc_classifier_reasoning_title">Detection Reasoning</string>
+    <string name="doc_classifier_confidence_label">%1$d%% Match</string>
+    <string name="doc_classifier_add_custom_tag">Add Tag</string>
+
+    <!-- Offline Cache Manager -->
+    <string name="cache_manager_title">Offline Cache Manager</string>
+    <string name="cache_manager_subtitle">View, clear, and prioritize files for offline availability</string>
+    <string name="cache_clear_unpinned">Clear Unpinned Cache</string>
+    <string name="cache_download_pinned">Download All Pinned</string>
+    <string name="cache_pinned_badge">Pinned Offline</string>
+    <string name="cache_pinned_priority">High Priority</string>
+    <string name="cache_clear_dialog_title">Clear Device Cache?</string>
+    <string name="cache_clear_dialog_desc">All unpinned files will be removed from local device storage to free up space. Pinned files will stay on your device, and all cleared files remain safe and streamable from Telegram Cloud.</string>
+    <string name="cache_tab_all">All Files</string>
+    <string name="cache_tab_pinned">📌 Pinned</string>
+    <string name="cache_tab_cached">Cached</string>
+    <string name="cache_tab_cloud_only">☁️ Cloud Only</string>
+    <string name="cache_free_space_btn">Free Space</string>
+    <string name="cache_pin_for_offline">Keep Offline</string>
+    <string name="cache_unpin_offline">Remove Priority</string>
+    <string name="cache_download_to_cache">Cache to Device</string>
+    <string name="cache_prioritize_all_docs">Prioritize All Docs</string>
+    <string name="cache_storage_breakdown">Storage Breakdown</string>
+    <string name="cache_clear_category">Clear Category</string>
+
+    <!-- Format Conversion Utility -->
+    <string name="converter_title">Format Conversion Studio</string>
+    <string name="converter_subtitle">Convert between Image, PDF, and Text documents</string>
+    <string name="converter_tab_all">All Tools</string>
+    <string name="converter_tab_image">🖼️ Images</string>
+    <string name="converter_tab_pdf">📄 PDFs</string>
+    <string name="converter_tab_text">📝 Text &amp; Docs</string>
+    <string name="converter_pick_source">Select Source File</string>
+    <string name="converter_pick_from_vault">Pick from Vault</string>
+    <string name="converter_pick_from_device">Browse Device</string>
+    <string name="converter_quick_text_note">Text / Note to PDF</string>
+    <string name="converter_recent_conversions">Recent Conversions</string>
+
+    <!-- Telegram API Login & File Sync Service -->
+    <string name="telegram_api_setup_title">Telegram API Configuration</string>
+    <string name="telegram_api_id_label">Telegram API ID</string>
+    <string name="telegram_api_hash_label">Telegram API Hash</string>
+    <string name="telegram_api_save_connect">Save &amp; Connect to Telegram</string>
+    <string name="telegram_sync_service_title">Telegram File Sync Service</string>
+    <string name="telegram_sync_service_desc">Synchronize local documents and media with Telegram using TDLib</string>
+    <string name="telegram_sync_service_start">Start Background Sync</string>
+    <string name="telegram_sync_service_stop">Stop Sync</string>
+
+    <!-- Telegram Cloud Trash Bin -->
+    <string name="trash_bin_title">Telegram Cloud Trash Bin</string>
+    <string name="trash_bin_subtitle">Restore or permanently delete files backed up to your private Telegram groups</string>
+    <string name="trash_bin_empty">Trash bin is empty</string>
+    <string name="trash_bin_empty_desc">Deleted files will appear here before being permanently removed or emptied.</string>
+    <string name="trash_bin_restore">Restore</string>
+    <string name="trash_bin_delete_permanent">Delete Permanently</string>
+    <string name="trash_bin_empty_all">Empty Trash</string>
+</resources>

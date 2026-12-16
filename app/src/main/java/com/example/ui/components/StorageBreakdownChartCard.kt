@@ -108,7 +108,10 @@ data class StorageBreakdownSummary(
     val cloudOnlyBytes: Long,
     val offlineCachedBytes: Long,
     val slices: List<CategoryStorageSlice>,
-    val largestCategory: CategoryStorageSlice?
+    val largestCategory: CategoryStorageSlice?,
+    val localDeviceSpaceSavedBytes: Long,
+    val telegramCloudConsumedBytes: Long,
+    val spaceSavingEfficiencyPercent: Float
 )
 
 fun computeStorageBreakdown(
@@ -158,6 +161,9 @@ fun computeStorageBreakdown(
 
     val cloudOnlyBytes = relevantFiles.filter { it.isCloudOnly }.sumOf { it.sizeBytes }
     val offlineCachedBytes = relevantFiles.filter { !it.isCloudOnly }.sumOf { it.sizeBytes }
+    val telegramCloudConsumedBytes = relevantFiles.filter { it.telegramFileId != null || it.syncStatus == SyncStatus.SYNCED.name }.sumOf { it.sizeBytes }
+    val localDeviceSpaceSavedBytes = cloudOnlyBytes
+    val spaceSavingEfficiency = if (totalBytes > 0L) (localDeviceSpaceSavedBytes.toFloat() / totalBytes.toFloat()) * 100f else 0f
 
     return StorageBreakdownSummary(
         totalBytes = totalBytes,
@@ -165,7 +171,10 @@ fun computeStorageBreakdown(
         cloudOnlyBytes = cloudOnlyBytes,
         offlineCachedBytes = offlineCachedBytes,
         slices = rawSlices,
-        largestCategory = rawSlices.firstOrNull()
+        largestCategory = rawSlices.firstOrNull(),
+        localDeviceSpaceSavedBytes = localDeviceSpaceSavedBytes,
+        telegramCloudConsumedBytes = telegramCloudConsumedBytes,
+        spaceSavingEfficiencyPercent = spaceSavingEfficiency
     )
 }
 
@@ -362,6 +371,11 @@ fun StorageBreakdownChartCard(
                         }
                     )
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Cloud Storage Consumed vs Local Device Space Saved Comparison Card
+                SpaceSavingsComparisonCard(summary = summary)
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
@@ -754,3 +768,122 @@ private fun CategoryStorageRowItem(
         }
     }
 }
+
+@Composable
+private fun SpaceSavingsComparisonCard(summary: StorageBreakdownSummary) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("space_savings_comparison_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Cloud,
+                        contentDescription = null,
+                        tint = ElectricCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Telegram Cloud vs Local Space",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = EmeraldSync.copy(alpha = 0.16f)
+                ) {
+                    Text(
+                        text = "${String.format("%.0f", summary.spaceSavingEfficiencyPercent)}% Saved",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldSync,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Dual metric row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "☁️ Telegram Cloud Consumed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = formatFileSize(summary.telegramCloudConsumedBytes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = ElectricCyan
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "📱 Device Space Saved",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = formatFileSize(summary.localDeviceSpaceSavedBytes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldSync
+                    )
+                }
+            }
+
+            // Comparison progress bar
+            val totalRef = (summary.telegramCloudConsumedBytes + summary.localDeviceSpaceSavedBytes).coerceAtLeast(1L)
+            val savedRatio = (summary.localDeviceSpaceSavedBytes.toFloat() / totalRef.toFloat()).coerceIn(0f, 1f)
+
+            LinearProgressIndicator(
+                progress = { savedRatio },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = EmeraldSync,
+                trackColor = ElectricCyan.copy(alpha = 0.25f)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Local cache: ${formatFileSize(summary.offlineCachedBytes)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Text(
+                    text = "Cloud-only: ${formatFileSize(summary.cloudOnlyBytes)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
+    }
+}
+
